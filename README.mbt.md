@@ -24,6 +24,11 @@ panelstat 用 MoonBit 复刻了这套工作流的核心，口径与主流软件�
 | CSV 解析 | `csv.mbt` | RFC 4180 子集：引号字段、字段内逗号/换行、双引号转义、CRLF；按列名取字符串列/数值列；空值与 `.`/`NA`/`null` 等缺失标记自动识别为缺失 |
 | 描述统计 | `stats.mbt` | `summarize`：N、均值、样本标准差、最小值、P25、中位数、P75、最大值；`quantile_sorted` 线性插值分位数；`winsorize` 任意分位缩尾；`correlation` 成对删除的 Pearson 相关系数；`group_summarize` 分组描述统计；`format_fixed` 定点格式化 |
 | 面板检查 | `panel.mbt` | `check_panel`：个体数、期数、应有/实有单元格、缺失的个体-年份清单、重复单元格清单、是否平衡 |
+| 方差分解 | `xtsum.mbt` | `xt_summarize`：组间（between）/组内（within）标准差分解，Stata `xtsum` 风格，判断变量变异主要来自个体间还是个体内 |
+| 缺失报告 | `missing.mbt` | `missing_report`：每列缺失数/比例（Stata `misstable` 风格），可导出 Markdown |
+| 数据字典 | `dictionary.mbt` | `data_dictionary`：列类型推断（integer/numeric/text/empty）、非缺失数、不同值个数、示例值（Stata `describe`+`codebook` 风格） |
+| 报表导出 | `report.mbt` | `table1_rows` + `table1_markdown` / `table1_latex`：Table 1 一键导出 Markdown 或 booktabs LaTeX 片段，变量名下划线自动转义 |
+| CLI | `cli.mbt` + `cmd/main` | 读 CSV 文件参数、`--id/--time/--vars/--format` 选项解析（纯函数可测） |
 
 ## 统计口径（与主流软件对齐）
 
@@ -47,8 +52,17 @@ export PATH="$HOME/.moon/bin:$PATH"
 ```bash
 moon test        # 运行全部测试
 moon build       # 构建（默认 wasm 目标）
-moon run cmd/main  # 运行演示：平衡检查 → 描述统计表 → 分年均值 → 相关系数 → 缩尾
+moon run cmd/main  # 内置演示数据
+moon run cmd/main -- examples/firms.csv              # 分析自己的 CSV
+moon run cmd/main -- data.csv --id stkcd --time year --vars roa,lev,size
+moon run cmd/main -- data.csv --format md            # Table 1 输出 Markdown
+moon run cmd/main -- data.csv --format latex         # Table 1 输出 LaTeX
+moon run cmd/main -- --help                          # 全部选项
 ```
+
+不带 `--vars` 时自动选取除 id/time 外的全部数值列。输出依次为：
+面板平衡检查（含缺失/重复单元格清单）→ 描述统计表 → 分期均值 →
+相关系数 → 1%/99% 缩尾 → 组内/组间分解 → 缺失报告 → 数据字典。
 
 演示输出（节选）：
 
@@ -65,9 +79,10 @@ roa max before winsorize: 0.412
 roa max after  winsorize: 0.38981
 ```
 
-示例数据见 [`examples/firms.csv`](examples/firms.csv)：3 家企业 × 3 年的
-ROA、资产负债率（lev）、企业规模（size），含 1 个缺失值和 1 个极端值，
-正好演示缺失计数与缩尾。
+示例数据见 [`examples/`](examples/README.md)：`firms.csv` 是平衡面板
+（3 家企业 × 3 年，含 1 个缺失值和 1 个极端值）；
+`unbalanced.csv` 是故意埋了重复观测、个体缺年、`NA` 缺失标记的
+非平衡「脏」面板，演示平衡检查如何逐项定位问题。
 
 ## 使用示例（库 API）
 
@@ -91,21 +106,57 @@ println(s.mean)
 let by_year = @panelstat.group_summarize(table.column_strings("year"), roa)
 let r = @panelstat.correlation(roa, table.column_doubles("lev"))
 let roa_w = @panelstat.winsorize(@panelstat.present_values(roa), 0.01, 0.99)
+
+// Table 1 导出 Markdown / LaTeX（论文直接贴）
+let rows = @panelstat.table1_rows(table, ["roa", "lev", "size"])
+println(@panelstat.table1_markdown(rows, 4))
+println(@panelstat.table1_latex(rows, 4))
+
+// 组内/组间分解、缺失报告、数据字典
+let x = @panelstat.xt_summarize(table.column_strings("firm"), roa).unwrap()
+println(x.sd_between)   // 组间 SD
+println(x.sd_within)    // 组内 SD
+println(@panelstat.missing_report_markdown(@panelstat.missing_report(table)))
+println(
+  @panelstat.data_dictionary_markdown(@panelstat.data_dictionary(table)),
+)
 ```
+
+### API 一览
+
+| 函数 | 签名要点 | 说明 |
+|---|---|---|
+| `parse_csv` | `String -> CsvTable` | RFC 4180 子集解析 |
+| `CsvTable::column_strings / column_doubles` | 按列名取列 | 数值列缺失为 `None` |
+| `summarize` | `Array[Double] -> Summary?` | N/均值/SD/极值/四分位数 |
+| `quantile_sorted` | 已排序数组 + q | type-7 线性插值 |
+| `winsorize` | 数组 + 上下分位 | 截断替换，不改原数组 |
+| `correlation` | 两列 `Array[Double?]` | 成对删除 Pearson |
+| `group_summarize` | 键列 + 值列 | 分组描述统计，首现顺序 |
+| `check_panel` | id 列 + time 列 | 平衡检查，缺失/重复清单 |
+| `xt_summarize` | id 列 + 值列 | 组间/组内 SD 分解 |
+| `missing_report` | `CsvTable` | 每列缺失数与比例 |
+| `data_dictionary` | `CsvTable` | 类型推断与不同值个数 |
+| `table1_rows / table1_markdown / table1_latex` | 表 + 变量名 | Table 1 构建与导出 |
+| `parse_cli_args / cli_usage` | 参数数组 | CLI 选项解析（纯函数） |
+| `format_fixed` | 数 + 小数位 | 定点格式化（四舍五入） |
 
 ## 测试
 
-`panelstat_test.mbt` 共 13 个黑盒测试，覆盖：
+`panelstat_test.mbt` 共 28 个黑盒测试，覆盖：
 
-- CSV：基本解析、引号/转义、CRLF、缺失标记、不齐行补齐、未知列名；
+- CSV：基本解析、引号/转义（含引号前空格）、CRLF、缺失标记、不齐行补齐、
+  未知列名、百分号/千分位文本不误解析为数字；
 - 统计：已知数列的均值/标准差/分位数（与手工计算一致）、空与单元素边界、
   分位数插值、缩尾不修改原数组、相关系数 ±1 与零方差、分组顺序与缺失跳过；
-- 面板：平衡面板判定、缺失与重复单元格定位；
+- 面板：平衡判定、缺失与重复单元格定位、非平衡脏面板综合用例；
+- 报表：Markdown/LaTeX Table 1 结构与下划线转义、缺失报告、数据字典类型推断；
+- CLI：默认参数、位置参数、`--flag=value` 写法、错误选项报错；
 - 格式化：四舍五入、负零处理。
 
 ```bash
 moon test
-# Total tests: 13, passed: 13, failed: 0.
+# Total tests: 28, passed: 28, failed: 0.
 ```
 
 ## 技术选择说明
@@ -121,9 +172,12 @@ moon test
 
 ## 后续计划
 
-- 读取文件路径参数的完整 CLI（`panelstat data.csv --id firm --time year`）；
-- 输出 Markdown/LaTeX 格式的 Table 1；
-- 组内/组间方差分解（`xtsum` 风格）与去均值（within transformation）。
+- 去均值（within transformation）与一阶差分，衔接固定效应估计前的数据准备；
+- 相关系数矩阵导出（Markdown/LaTeX，带显著性星号需 t 统计量）；
+- 按组缩尾（分年度 winsorize，实证中常见口径）；
+- 读取 Stata `.dta` / Excel 的可能性调研（保持零依赖则需手写解析，评估中）。
+
+版本历史见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 许可证
 

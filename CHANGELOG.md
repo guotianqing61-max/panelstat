@@ -1,0 +1,25 @@
+# Changelog
+
+## Unreleased
+
+- CLI：`cmd/main` 支持传 CSV 路径与 `--id/--time/--vars/--format` 选项，
+  参数解析抽为可测纯函数 `parse_cli_args`（`cli.mbt`）；无参数时跑内置演示数据。
+- Table 1 导出：`table1_rows` + `table1_markdown`（`report.mbt`），
+  CLI `--format md` 输出 GitHub 风格 Markdown 表。
+- Table 1 LaTeX：`table1_latex` 输出 booktabs 片段，变量名特殊字符自动转义，
+  CLI `--format latex`。
+- 组内/组间方差分解：`xt_summarize`（`xtsum.mbt`），Stata `xtsum` 风格，
+  含组间/组内 SD 与去均值极值；CLI 新增 Within/between 段。
+- 缺失值报告：`missing_report` / `missing_report_markdown`（`missing.mbt`），
+  每列缺失数与比例；文本值不计为缺失。
+- 数据字典：`data_dictionary`（`dictionary.mbt`），列类型推断
+  （integer/numeric/text/empty）、不同值个数与示例值，可导出 Markdown。
+- 示例与脏数据测试：新增 `examples/unbalanced.csv`（重复观测、个体缺年、
+  `NA` 标记）与 `examples/README.md`；测试扩充至 28 个，
+  并修复引号字段前有空格时解析失败的问题。
+- 文档：README 补 API 一览表、CLI 用法与新模块说明；新增本 CHANGELOG。
+
+## 0.1.0 - 2026-12-25
+
+- 首版：CSV 解析（RFC 4180 子集）、描述统计、分组统计、相关系数、
+  面板平衡检查、缩尾处理；13 个测试；内置演示程序与 `examples/firms.csv`。
