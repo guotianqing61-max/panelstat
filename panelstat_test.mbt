@@ -246,3 +246,40 @@ test "missing_report: empty table" {
   let report = @panelstat.missing_report(@panelstat.parse_csv(""))
   assert_eq(report.length(), 0)
 }
+
+///|
+test "infer_column_type" {
+  assert_eq(
+    @panelstat.infer_column_type(["2019", "2020", ""]),
+    @panelstat.ColumnType::Integer,
+  )
+  assert_eq(
+    @panelstat.infer_column_type(["0.05", "1", "NA"]),
+    @panelstat.ColumnType::Numeric,
+  )
+  assert_eq(
+    @panelstat.infer_column_type(["A", "1"]),
+    @panelstat.ColumnType::Text,
+  )
+  assert_eq(
+    @panelstat.infer_column_type(["", "NA", "."]),
+    @panelstat.ColumnType::Empty,
+  )
+}
+
+///|
+test "data_dictionary: types, distinct and example" {
+  let t = @panelstat.parse_csv(
+    "firm,year,roa,industry\nA,2019,0.05,manu\nA,2020,,manu\nB,2019,0.03,serv\n",
+  )
+  let d = @panelstat.data_dictionary(t)
+  assert_eq(d.length(), 4)
+  assert_eq(d[0].col_type, @panelstat.ColumnType::Text)
+  assert_eq(d[0].distinct, 2)
+  assert_eq(d[1].col_type, @panelstat.ColumnType::Integer)
+  assert_eq(d[2].col_type, @panelstat.ColumnType::Numeric)
+  assert_eq(d[2].missing, 1)
+  assert_eq(d[2].example, "0.05")
+  let md = @panelstat.data_dictionary_markdown(d)
+  assert_true(md.contains("| year | integer | 3 | 0 | 2 | 2019 |"))
+}

@@ -167,4 +167,20 @@ async fn main {
       )
     }
   }
+
+  // 8. Data dictionary: inferred types for every column.
+  println("\n== Data dictionary ==")
+  if opts.format == "md" {
+    println(
+      @panelstat.data_dictionary_markdown(@panelstat.data_dictionary(table)),
+    )
+  } else {
+    for e in @panelstat.data_dictionary(table) {
+      println(
+        "\{e.name}: \{@panelstat.column_type_name(e.col_type)} " +
+        "present=\{e.present} missing=\{e.missing} " +
+        "distinct=\{e.distinct} e.g. \{e.example}",
+      )
+    }
+  }
 }
