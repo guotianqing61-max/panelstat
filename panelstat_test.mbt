@@ -167,3 +167,15 @@ test "cli: errors" {
   assert_true(@panelstat.parse_cli_args(["a.csv", "b.csv"]).error is Some(_))
   assert_true(@panelstat.parse_cli_args(["--help"]).help)
 }
+
+///|
+test "table1_markdown: header, row and missing count" {
+  let t = @panelstat.parse_csv("firm,year,roa\nA,2019,0.05\nA,2020,\nB,2019,0.03\n")
+  let rows = @panelstat.table1_rows(t, ["roa", "nope"])
+  assert_eq(rows.length(), 1)
+  assert_eq(rows[0].missing, 1)
+  let md = @panelstat.table1_markdown(rows, 4)
+  assert_true(md.contains("| Variable | N | Mean |"))
+  assert_true(md.contains("| roa | 2 | 0.0400 |"))
+  assert_true(md.contains("| 1 |\n"))
+}
