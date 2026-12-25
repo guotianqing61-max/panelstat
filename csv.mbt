@@ -41,7 +41,10 @@ pub fn parse_csv(text : String) -> CsvTable {
         field.write_char(c)
         i += 1
       }
-    } else if c == '"' && !field_started {
+    } else if c == '"' &&
+      (!field_started || field.to_string().trim().to_owned() == "") {
+      // Quoted field, possibly preceded by padding spaces.
+      field.reset()
       in_quotes = true
       field_started = true
       i += 1

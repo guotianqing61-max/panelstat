@@ -283,3 +283,64 @@ test "data_dictionary: types, distinct and example" {
   let md = @panelstat.data_dictionary_markdown(d)
   assert_true(md.contains("| year | integer | 3 | 0 | 2 | 2019 |"))
 }
+
+///|
+test "dirty panel: duplicates, gaps and missing markers together" {
+  // Mirrors examples/unbalanced.csv: A-2021 duplicated, B/C/D have gaps,
+  // one empty roa and one NA lev.
+  let csv = "firm,year,roa,lev\n" +
+    "A,2019,0.052,0.41\nA,2020,0.047,0.43\nA,2021,0.061,0.40\n" +
+    "A,2021,0.061,0.40\nB,2020,,0.57\nB,2021,0.038,NA\n" +
+    "C,2019,0.089,0.28\nC,2021,0.412,0.26\nD,2021,-0.015,0.71\n"
+  let t = @panelstat.parse_csv(csv)
+  let r = @panelstat.check_panel(
+    t.column_strings("firm"),
+    t.column_strings("year"),
+  )
+  assert_false(r.balanced)
+  assert_eq(r.entities, 4)
+  assert_eq(r.periods, 3)
+  assert_eq(r.expected_cells, 12)
+  assert_eq(r.observed_cells, 8)
+  assert_eq(r.duplicate_cells, [("A", "2021")])
+  assert_eq(r.missing_cells.length(), 4)
+  let report = @panelstat.missing_report(t)
+  assert_eq(report[2].missing, 1) // roa empty cell
+  assert_eq(report[3].missing, 1) // lev = NA
+}
+
+///|
+test "csv dirty: BOM-less whitespace, quoted newline, trailing commas" {
+  let t = @panelstat.parse_csv(
+    " firm , note , roa \n A , \"line1\nline2\" , 0.05 ,\nB,plain,0.03,\n",
+  )
+  assert_eq(t.headers, ["firm", "note", "roa"])
+  assert_eq(t.column_strings("firm"), ["A", "B"])
+  assert_eq(t.rows[0][1].trim().to_owned(), "line1\nline2")
+  assert_eq(@panelstat.present_values(t.column_doubles("roa")), [0.05, 0.03])
+}
+
+///|
+test "csv dirty: percent text and thousands separators are not numbers" {
+  // "5%" and "1,000" (quoted) must not silently parse as 5 / 1:
+  // they surface as missing so the user notices and cleans them.
+  let t = @panelstat.parse_csv("x\n5%\n\"1,000\"\n0.5\n")
+  let col = t.column_doubles("x")
+  assert_eq(@panelstat.missing_count(col), 2)
+  assert_eq(@panelstat.present_values(col), [0.5])
+  assert_eq(
+    @panelstat.infer_column_type(t.column_strings("x")),
+    @panelstat.ColumnType::Text,
+  )
+}
+
+///|
+test "stats dirty: constant column and all-missing column" {
+  let flat = @panelstat.summarize([2.0, 2.0, 2.0]).unwrap()
+  assert_true(approx(flat.sd, 0.0))
+  assert_true(approx(flat.p25, 2.0))
+  let t = @panelstat.parse_csv("firm,year,x\nA,2019,\nA,2020,NA\n")
+  assert_eq(@panelstat.table1_rows(t, ["x"]).length(), 0)
+  let d = @panelstat.data_dictionary(t)
+  assert_eq(d[2].col_type, @panelstat.ColumnType::Empty)
+}

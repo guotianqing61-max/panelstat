@@ -1,0 +1,10 @@
+firm,year,roa,lev,size,industry
+A,2019,0.052,0.41,21.3,manufacturing
+A,2020,0.047,0.43,21.5,manufacturing
+A,2021,0.061,0.40,21.8,manufacturing
+A,2021,0.061,0.40,21.8,manufacturing
+B,2020,,0.57,20.2,manufacturing
+B,2021,0.038,NA,20.6,manufacturing
+C,2019,0.089,0.28,22.4,services
+C,2021,0.412,0.26,23.0,services
+D,2021,-0.015,0.71,19.8,services
