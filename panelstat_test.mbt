@@ -222,3 +222,27 @@ test "xt_summarize: missing skipped, singleton entities, empty" {
   assert_true(approx(x.sd_within, 0.0))
   assert_true(@panelstat.xt_summarize([], []) is None)
 }
+
+///|
+test "missing_report: counts, rate and markdown" {
+  let t = @panelstat.parse_csv(
+    "firm,roa,note\nA,0.05,x\nB,,y\nC,NA,\nD,0.03,z\n",
+  )
+  let report = @panelstat.missing_report(t)
+  assert_eq(report.length(), 3)
+  // firm: text values are present, not missing
+  assert_eq(report[0].missing, 0)
+  assert_eq(report[1].name, "roa")
+  assert_eq(report[1].total, 4)
+  assert_eq(report[1].missing, 2)
+  assert_eq(report[1].present, 2)
+  assert_true(approx(report[1].missing_rate, 0.5))
+  let md = @panelstat.missing_report_markdown(report)
+  assert_true(md.contains("| roa | 4 | 2 | 2 | 50.0% |"))
+}
+
+///|
+test "missing_report: empty table" {
+  let report = @panelstat.missing_report(@panelstat.parse_csv(""))
+  assert_eq(report.length(), 0)
+}

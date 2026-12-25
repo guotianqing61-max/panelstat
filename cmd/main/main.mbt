@@ -154,4 +154,17 @@ async fn main {
       }
     }
   }
+
+  // 7. Missing-value report for all columns.
+  println("\n== Missing values ==")
+  if opts.format == "md" {
+    println(@panelstat.missing_report_markdown(@panelstat.missing_report(table)))
+  } else {
+    for info in @panelstat.missing_report(table) {
+      let pct = @panelstat.format_fixed(info.missing_rate * 100.0, 1)
+      println(
+        "\{info.name}: missing \{info.missing}/\{info.total} (\{pct}%)",
+      )
+    }
+  }
 }
