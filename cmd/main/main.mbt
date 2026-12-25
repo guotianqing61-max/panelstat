@@ -1,67 +1,131 @@
 ///|
-/// Demo: descriptive statistics for a small firm-year panel,
-/// mirroring the first steps of an empirical economics workflow
-/// (balance check -> Table 1 -> correlation -> winsorize).
-/// Run with `moon run cmd/main`.
-fn main {
-  let csv = "firm,year,roa,lev,size\nA,2019,0.052,0.41,21.3\nA,2020,0.047,0.43,21.5\nA,2021,0.061,0.40,21.8\nB,2019,0.031,0.55,20.1\nB,2020,,0.57,20.2\nB,2021,0.038,0.52,20.6\nC,2019,0.089,0.28,22.4\nC,2020,0.095,0.27,22.7\nC,2021,0.412,0.26,23.0\n"
+/// panelstat CLI: panel balance check + Table 1 descriptive statistics.
+///
+///   moon run cmd/main -- [data.csv] [--id firm] [--time year]
+///                        [--vars roa,lev,size] [--format text|md|latex]
+/// With no CSV path, built-in demo data (3 firms x 3 years) is used.
+async fn main {
+  let args = @env.args()
+  // args[0] is the program name when present.
+  let rest = if args.length() > 0 { args[1:] } else { args[:] }
+  let opts = @panelstat.parse_cli_args(rest.to_owned())
+  if opts.help {
+    println(@panelstat.cli_usage())
+    return
+  }
+  match opts.error {
+    Some(msg) => {
+      println("error: \{msg}\n")
+      println(@panelstat.cli_usage())
+      @env.exit(2)
+    }
+    None => ()
+  }
+  let csv = match opts.path {
+    Some(path) =>
+      try @fs.read_text(path) catch {
+        e => {
+          println("error: cannot read \{path}: \{e}")
+          @env.exit(1)
+        }
+      }
+    None =>
+      "firm,year,roa,lev,size\nA,2019,0.052,0.41,21.3\nA,2020,0.047,0.43,21.5\nA,2021,0.061,0.40,21.8\nB,2019,0.031,0.55,20.1\nB,2020,,0.57,20.2\nB,2021,0.038,0.52,20.6\nC,2019,0.089,0.28,22.4\nC,2020,0.095,0.27,22.7\nC,2021,0.412,0.26,23.0\n"
+  }
   let table = @panelstat.parse_csv(csv)
+  if table.headers.length() == 0 {
+    println("error: empty CSV (no header row)")
+    @env.exit(1)
+  }
 
-  // 1. Panel balance check
-  let report = @panelstat.check_panel(
-    table.column_strings("firm"),
-    table.column_strings("year"),
-  )
-  println("== Panel balance ==")
-  println(
-    "entities=\{report.entities} periods=\{report.periods} " +
-    "cells=\{report.observed_cells}/\{report.expected_cells} " +
-    "balanced=\{report.balanced}",
-  )
+  // Variables: explicit --vars, else numeric columns except id/time.
+  let vars = if opts.vars.length() > 0 {
+    opts.vars
+  } else {
+    table.headers.filter(h =>
+      h != opts.id_col &&
+      h != opts.time_col &&
+      @panelstat.present_values(table.column_doubles(h)).length() > 0
+    )
+  }
 
-  // 2. Table 1: descriptive statistics
+  // 1. Panel balance check (only when both key columns exist).
+  let has_keys = table.column_index(opts.id_col) is Some(_) &&
+    table.column_index(opts.time_col) is Some(_)
+  if has_keys {
+    let report = @panelstat.check_panel(
+      table.column_strings(opts.id_col),
+      table.column_strings(opts.time_col),
+    )
+    println("== Panel balance ==")
+    println(
+      "entities=\{report.entities} periods=\{report.periods} " +
+      "cells=\{report.observed_cells}/\{report.expected_cells} " +
+      "balanced=\{report.balanced}",
+    )
+    for (e, p) in report.missing_cells {
+      println("  missing cell: \{e}, \{p}")
+    }
+    for (e, p) in report.duplicate_cells {
+      println("  duplicate cell: \{e}, \{p}")
+    }
+  }
+
+  // 2. Table 1: descriptive statistics.
   println("\n== Descriptive statistics ==")
   println(
     "var    N    mean      sd       min      p25    median     p75      max",
   )
-  for name in ["roa", "lev", "size"] {
+  for name in vars {
     let col = table.column_doubles(name)
-    let s = @panelstat.summarize(@panelstat.present_values(col)).unwrap()
-    let missing = @panelstat.missing_count(col)
-    let f = x => @panelstat.format_fixed(x, 4)
-    println(
-      "\{name}  \{s.n}  \{f(s.mean)}  \{f(s.sd)}  \{f(s.min)}  " +
-      "\{f(s.p25)}  \{f(s.median)}  \{f(s.p75)}  \{f(s.max)}" +
-      "  (missing \{missing})",
+    match @panelstat.summarize(@panelstat.present_values(col)) {
+      Some(s) => {
+        let missing = @panelstat.missing_count(col)
+        let f = x => @panelstat.format_fixed(x, 4)
+        println(
+          "\{name}  \{s.n}  \{f(s.mean)}  \{f(s.sd)}  \{f(s.min)}  " +
+          "\{f(s.p25)}  \{f(s.median)}  \{f(s.p75)}  \{f(s.max)}" +
+          "  (missing \{missing})",
+        )
+      }
+      None => println("\{name}  (no numeric values)")
+    }
+  }
+
+  // 3. Group means of the first variable by period.
+  if vars.length() > 0 && table.column_index(opts.time_col) is Some(_) {
+    println("\n== Mean \{vars[0]} by \{opts.time_col} ==")
+    for
+      (period, s) in @panelstat.group_summarize(
+        table.column_strings(opts.time_col),
+        table.column_doubles(vars[0]),
+      ) {
+      let mean_str = @panelstat.format_fixed(s.mean, 4)
+      println("\{period}: N=\{s.n} mean=\{mean_str}")
+    }
+  }
+
+  // 4. Correlation of the first two variables (pairwise deletion).
+  if vars.length() >= 2 {
+    let r = @panelstat.correlation(
+      table.column_doubles(vars[0]),
+      table.column_doubles(vars[1]),
     )
+    match r {
+      Some(v) => println("\ncorr(\{vars[0]}, \{vars[1]}) = \{v}")
+      None => println("\ncorr(\{vars[0]}, \{vars[1]}) = n/a")
+    }
   }
 
-  // 3. Group means by year
-  println("\n== Mean ROA by year ==")
-  for
-    (year, s) in @panelstat.group_summarize(
-      table.column_strings("year"),
-      table.column_doubles("roa"),
-    ) {
-    let mean_str = @panelstat.format_fixed(s.mean, 4)
-    println("\{year}: N=\{s.n} mean=\{mean_str}")
+  // 5. Winsorize the first variable at 1%/99%.
+  if vars.length() > 0 {
+    let xs = @panelstat.present_values(table.column_doubles(vars[0]))
+    if xs.length() > 0 {
+      let w = @panelstat.winsorize(xs, 0.01, 0.99)
+      let max_before = @panelstat.summarize(xs).unwrap().max
+      println("\{vars[0]} max before winsorize: \{max_before}")
+      let max_after = @panelstat.summarize(w).unwrap().max
+      println("\{vars[0]} max after  winsorize: \{max_after}")
+    }
   }
-
-  // 4. Correlation (pairwise deletion)
-  let r = @panelstat.correlation(
-    table.column_doubles("roa"),
-    table.column_doubles("lev"),
-  )
-  match r {
-    Some(v) => println("\ncorr(roa, lev) = \{v}")
-    None => println("\ncorr(roa, lev) = n/a")
-  }
-
-  // 5. Winsorize ROA at 1%/99% (the 0.412 outlier is pulled in)
-  let roa = @panelstat.present_values(table.column_doubles("roa"))
-  let w = @panelstat.winsorize(roa, 0.01, 0.99)
-  let max_before = @panelstat.summarize(roa).unwrap().max
-  println("roa max before winsorize: \{max_before}")
-  let max_after = @panelstat.summarize(w).unwrap().max
-  println("roa max after  winsorize: \{max_after}")
 }

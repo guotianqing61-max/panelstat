@@ -135,3 +135,35 @@ test "format_fixed" {
   assert_eq(@panelstat.format_fixed(-0.004, 2), "0.00")
   assert_eq(@panelstat.format_fixed(12.0, 3), "12.000")
 }
+
+///|
+test "cli: defaults and positional path" {
+  let o = @panelstat.parse_cli_args([])
+  assert_true(o.path is None)
+  assert_eq(o.id_col, "firm")
+  assert_eq(o.format, "text")
+  let o2 = @panelstat.parse_cli_args(["data.csv"])
+  assert_eq(o2.path, Some("data.csv"))
+  assert_true(o2.error is None)
+}
+
+///|
+test "cli: flags, = spelling and vars list" {
+  let o = @panelstat.parse_cli_args([
+    "d.csv", "--id", "stkcd", "--time=year", "--vars", "roa, lev ,size",
+    "--format", "md",
+  ])
+  assert_eq(o.id_col, "stkcd")
+  assert_eq(o.time_col, "year")
+  assert_eq(o.vars, ["roa", "lev", "size"])
+  assert_eq(o.format, "md")
+}
+
+///|
+test "cli: errors" {
+  assert_true(@panelstat.parse_cli_args(["--bogus"]).error is Some(_))
+  assert_true(@panelstat.parse_cli_args(["--id"]).error is Some(_))
+  assert_true(@panelstat.parse_cli_args(["--format", "pdf"]).error is Some(_))
+  assert_true(@panelstat.parse_cli_args(["a.csv", "b.csv"]).error is Some(_))
+  assert_true(@panelstat.parse_cli_args(["--help"]).help)
+}

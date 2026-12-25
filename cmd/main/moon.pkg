@@ -1,5 +1,8 @@
 import {
   "guotianqing61-max/panelstat",
+  "moonbitlang/core/env",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
 }
 
 pkgtype(kind: "executable")
