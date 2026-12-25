@@ -75,6 +75,8 @@ async fn main {
   println("\n== Descriptive statistics ==")
   if opts.format == "md" {
     println(@panelstat.table1_markdown(@panelstat.table1_rows(table, vars), 4))
+  } else if opts.format == "latex" {
+    println(@panelstat.table1_latex(@panelstat.table1_rows(table, vars), 4))
   }
   println(
     "var    N    mean      sd       min      p25    median     p75      max",

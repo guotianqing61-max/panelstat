@@ -179,3 +179,13 @@ test "table1_markdown: header, row and missing count" {
   assert_true(md.contains("| roa | 2 | 0.0400 |"))
   assert_true(md.contains("| 1 |\n"))
 }
+
+///|
+test "table1_latex: booktabs fragment and underscore escaping" {
+  let t = @panelstat.parse_csv("firm,year,roa_w\nA,2019,0.05\nB,2019,0.03\n")
+  let tex = @panelstat.table1_latex(@panelstat.table1_rows(t, ["roa_w"]), 4)
+  assert_true(tex.contains("\\begin{tabular}{lrrrrrrrrr}"))
+  assert_true(tex.contains("roa\\_w & 2 & 0.0400"))
+  assert_true(tex.contains("\\bottomrule"))
+  assert_eq(@panelstat.latex_escape("a_b%c&d"), "a\\_b\\%c\\&d")
+}
