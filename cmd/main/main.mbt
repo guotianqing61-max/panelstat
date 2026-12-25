@@ -133,4 +133,25 @@ async fn main {
       println("\{vars[0]} max after  winsorize: \{max_after}")
     }
   }
+
+  // 6. Within/between decomposition (xtsum) for each variable.
+  if table.column_index(opts.id_col) is Some(_) && vars.length() > 0 {
+    println("\n== Within/between (xtsum) ==")
+    for name in vars {
+      match @panelstat.xt_summarize(
+        table.column_strings(opts.id_col),
+        table.column_doubles(name),
+      ) {
+        Some(x) => {
+          let f = v => @panelstat.format_fixed(v, 4)
+          println(
+            "\{name}: N=\{x.n} entities=\{x.entities} avgT=\{f(x.avg_t)} " +
+            "sd overall=\{f(x.sd_overall)} between=\{f(x.sd_between)} " +
+            "within=\{f(x.sd_within)}",
+          )
+        }
+        None => ()
+      }
+    }
+  }
 }

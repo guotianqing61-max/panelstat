@@ -189,3 +189,36 @@ test "table1_latex: booktabs fragment and underscore escaping" {
   assert_true(tex.contains("\\bottomrule"))
   assert_eq(@panelstat.latex_escape("a_b%c&d"), "a\\_b\\%c\\&d")
 }
+
+///|
+test "xt_summarize: between vs within" {
+  // A: 1,3 (mean 2); B: 5,7 (mean 6). Overall mean 4.
+  // sd_overall = sqrt(20/3); sd_between = sd([2,6]) = sqrt(8);
+  // ss_within = 1+1+1+1 = 4, n-G = 2 -> sd_within = sqrt(2).
+  let ids = ["A", "A", "B", "B"]
+  let vals : Array[Double?] = [Some(1.0), Some(3.0), Some(5.0), Some(7.0)]
+  let x = @panelstat.xt_summarize(ids, vals).unwrap()
+  assert_eq(x.n, 4)
+  assert_eq(x.entities, 2)
+  assert_true(approx(x.avg_t, 2.0))
+  assert_true(approx(x.mean, 4.0))
+  assert_true(approx(x.sd_overall, 2.581988897471611))
+  assert_true(approx(x.sd_between, 2.8284271247461903))
+  assert_true(approx(x.sd_within, 1.4142135623730951))
+  assert_true(approx(x.min_between, 2.0))
+  assert_true(approx(x.max_between, 6.0))
+  // demeaned + overall mean: 3,5,3,5
+  assert_true(approx(x.min_within, 3.0))
+  assert_true(approx(x.max_within, 5.0))
+}
+
+///|
+test "xt_summarize: missing skipped, singleton entities, empty" {
+  let ids = ["A", "B", "B"]
+  let vals : Array[Double?] = [Some(2.0), None, Some(4.0)]
+  let x = @panelstat.xt_summarize(ids, vals).unwrap()
+  assert_eq(x.n, 2)
+  assert_eq(x.entities, 2)
+  assert_true(approx(x.sd_within, 0.0))
+  assert_true(@panelstat.xt_summarize([], []) is None)
+}
