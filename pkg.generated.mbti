@@ -1,0 +1,70 @@
+// Generated file, DON'T EDIT IT
+package "guotianqing61-max/panelstat"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn check_panel(Array[String], Array[String]) -> PanelReport
+
+pub fn correlation(Array[Double?], Array[Double?]) -> Double?
+
+pub fn format_fixed(Double, Int32) -> String
+
+pub fn group_summarize(Array[String], Array[Double?]) -> Array[(String, Summary)]
+
+pub fn mean(Array[Double]) -> Double?
+
+pub fn missing_count(Array[Double?]) -> Int32
+
+pub fn parse_cell(String) -> Double?
+
+pub fn parse_csv(String) -> CsvTable
+
+pub fn present_values(Array[Double?]) -> Array[Double]
+
+pub fn quantile_sorted(Array[Double], Double) -> Double?
+
+pub fn summarize(Array[Double]) -> Summary?
+
+pub fn winsorize(Array[Double], Double, Double) -> Array[Double]
+
+// Errors
+
+// Types and methods
+#derive(@debug.Debug)
+pub struct CsvTable {
+  headers : Array[String]
+  rows : Array[Array[String]]
+}
+pub fn CsvTable::column_doubles(Self, String) -> Array[Double?]
+pub fn CsvTable::column_index(Self, String) -> Int32?
+pub fn CsvTable::column_strings(Self, String) -> Array[String]
+
+#derive(@debug.Debug)
+pub struct PanelReport {
+  entities : Int32
+  periods : Int32
+  expected_cells : Int32
+  observed_cells : Int32
+  missing_cells : Array[(String, String)]
+  duplicate_cells : Array[(String, String)]
+  balanced : Bool
+}
+
+#derive(@debug.Debug)
+pub struct Summary {
+  n : Int32
+  mean : Double
+  sd : Double
+  min : Double
+  p25 : Double
+  median : Double
+  p75 : Double
+  max : Double
+}
+
+// Type aliases
+
+// Traits

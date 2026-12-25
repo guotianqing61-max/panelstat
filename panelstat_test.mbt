@@ -1,0 +1,137 @@
+///|
+fn approx(a : Double, b : Double) -> Bool {
+  let d = a - b
+  (if d < 0.0 { -d } else { d }) < 0.000000001
+}
+
+///|
+test "csv: basic parse with header" {
+  let t = @panelstat.parse_csv("firm,year,roa\nA,2020,0.05\nB,2021,0.03\n")
+  assert_eq(t.headers, ["firm", "year", "roa"])
+  assert_eq(t.rows.length(), 2)
+  assert_eq(t.column_strings("firm"), ["A", "B"])
+}
+
+///|
+test "csv: quoted fields, embedded comma and doubled quotes" {
+  let t = @panelstat.parse_csv(
+    "name,note\n\"Acme, Inc.\",\"said \"\"hi\"\"\"\n",
+  )
+  assert_eq(t.rows[0][0], "Acme, Inc.")
+  assert_eq(t.rows[0][1], "said \"hi\"")
+}
+
+///|
+test "csv: CRLF, missing markers and ragged rows" {
+  let t = @panelstat.parse_csv("a,b\r\n1,\r\n2,NA\r\n3\r\n")
+  let col = t.column_doubles("b")
+  assert_eq(col.length(), 3)
+  assert_eq(@panelstat.missing_count(col), 3)
+  assert_eq(@panelstat.present_values(t.column_doubles("a")), [1.0, 2.0, 3.0])
+}
+
+///|
+test "csv: unknown column" {
+  let t = @panelstat.parse_csv("a\n1\n")
+  assert_eq(t.column_index("zzz"), None)
+  assert_eq(t.column_strings("zzz"), [])
+}
+
+///|
+test "summarize: known values" {
+  // 1..5: mean 3, sample sd sqrt(2.5), median 3, p25 2, p75 4
+  let s = @panelstat.summarize([1.0, 2.0, 3.0, 4.0, 5.0]).unwrap()
+  assert_eq(s.n, 5)
+  assert_true(approx(s.mean, 3.0))
+  assert_true(approx(s.sd, 1.5811388300841898))
+  assert_true(approx(s.min, 1.0))
+  assert_true(approx(s.p25, 2.0))
+  assert_true(approx(s.median, 3.0))
+  assert_true(approx(s.p75, 4.0))
+  assert_true(approx(s.max, 5.0))
+}
+
+///|
+test "summarize: empty and singleton" {
+  assert_true(@panelstat.summarize([]) is None)
+  let s = @panelstat.summarize([7.0]).unwrap()
+  assert_true(approx(s.sd, 0.0))
+  assert_true(approx(s.median, 7.0))
+}
+
+///|
+test "quantile: linear interpolation" {
+  // sorted [0, 10], q=0.25 -> 2.5
+  let q = @panelstat.quantile_sorted([0.0, 10.0], 0.25).unwrap()
+  assert_true(approx(q, 2.5))
+}
+
+///|
+test "winsorize: clips tails, keeps input intact" {
+  let xs = [1.0, 2.0, 3.0, 4.0, 100.0]
+  let w = @panelstat.winsorize(xs, 0.0, 0.75)
+  assert_eq(w, [1.0, 2.0, 3.0, 4.0, 4.0])
+  assert_eq(xs[4], 100.0)
+}
+
+///|
+test "correlation: perfect, negative, pairwise deletion" {
+  let xs : Array[Double?] = [Some(1.0), Some(2.0), Some(3.0), None]
+  let ys : Array[Double?] = [Some(2.0), Some(4.0), Some(6.0), Some(9.0)]
+  assert_true(approx(@panelstat.correlation(xs, ys).unwrap(), 1.0))
+  let zs : Array[Double?] = [Some(6.0), Some(4.0), Some(2.0), Some(0.0)]
+  assert_true(approx(@panelstat.correlation(xs, zs).unwrap(), -1.0))
+  // zero variance -> None
+  let flat : Array[Double?] = [Some(1.0), Some(1.0), Some(1.0)]
+  assert_true(@panelstat.correlation(flat, flat) is None)
+}
+
+///|
+test "group_summarize: order and skipping missing" {
+  let keys = ["2020", "2020", "2021", "2021", "2021"]
+  let vals : Array[Double?] = [
+    Some(1.0),
+    Some(3.0),
+    Some(10.0),
+    None,
+    Some(20.0),
+  ]
+  let g = @panelstat.group_summarize(keys, vals)
+  assert_eq(g.length(), 2)
+  assert_eq(g[0].0, "2020")
+  assert_true(approx(g[0].1.mean, 2.0))
+  assert_eq(g[1].0, "2021")
+  assert_eq(g[1].1.n, 2)
+  assert_true(approx(g[1].1.mean, 15.0))
+}
+
+///|
+test "check_panel: balanced" {
+  let r = @panelstat.check_panel(["A", "A", "B", "B"], [
+    "2020", "2021", "2020", "2021",
+  ])
+  assert_true(r.balanced)
+  assert_eq(r.entities, 2)
+  assert_eq(r.periods, 2)
+  assert_eq(r.expected_cells, 4)
+  assert_eq(r.observed_cells, 4)
+}
+
+///|
+test "check_panel: missing and duplicate cells" {
+  // B-2021 missing, A-2020 duplicated
+  let r = @panelstat.check_panel(["A", "A", "A", "B"], [
+    "2020", "2020", "2021", "2020",
+  ])
+  assert_false(r.balanced)
+  assert_eq(r.missing_cells, [("B", "2021")])
+  assert_eq(r.duplicate_cells, [("A", "2020")])
+}
+
+///|
+test "format_fixed" {
+  assert_eq(@panelstat.format_fixed(3.14159, 2), "3.14")
+  assert_eq(@panelstat.format_fixed(3.145, 2), "3.15")
+  assert_eq(@panelstat.format_fixed(-0.004, 2), "0.00")
+  assert_eq(@panelstat.format_fixed(12.0, 3), "12.000")
+}

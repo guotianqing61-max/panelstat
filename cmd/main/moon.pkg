@@ -1,0 +1,5 @@
+import {
+  "guotianqing61-max/panelstat",
+}
+
+pkgtype(kind: "executable")
