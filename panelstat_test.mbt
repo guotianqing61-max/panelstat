@@ -344,3 +344,162 @@ test "stats dirty: constant column and all-missing column" {
   let d = @panelstat.data_dictionary(t)
   assert_eq(d[2].col_type, @panelstat.ColumnType::Empty)
 }
+
+///|
+test "edge: empty csv and header only" {
+  let empty = @panelstat.parse_csv("")
+  assert_eq(empty.headers, [])
+  assert_eq(empty.rows.length(), 0)
+  let header_only = @panelstat.parse_csv("firm,year,roa\n")
+  assert_eq(header_only.headers, ["firm", "year", "roa"])
+  assert_eq(header_only.rows.length(), 0)
+  assert_eq(header_only.column_doubles("roa").length(), 0)
+  assert_eq(@panelstat.table1_rows(header_only, ["roa"]).length(), 0)
+}
+
+///|
+test "edge: csv only blank lines and no trailing newline" {
+  assert_eq(@panelstat.parse_csv("\n\n\n").headers, [])
+  let t = @panelstat.parse_csv("a,b\n1,2")
+  assert_eq(t.rows.length(), 1)
+  assert_eq(@panelstat.present_values(t.column_doubles("b")), [2.0])
+}
+
+///|
+test "edge: csv single column and single observation" {
+  let t = @panelstat.parse_csv("x\n42\n")
+  assert_eq(t.headers, ["x"])
+  let s = @panelstat.summarize(@panelstat.present_values(t.column_doubles("x")))
+    .unwrap()
+  assert_eq(s.n, 1)
+  assert_true(approx(s.mean, 42.0))
+  assert_true(approx(s.sd, 0.0))
+  assert_true(approx(s.min, s.max))
+}
+
+///|
+test "edge: all missing markers recognised" {
+  let t = @panelstat.parse_csv("x\n.\nNA\nN/A\nnull\nNaN\n\n0.5\n")
+  let col = t.column_doubles("x")
+  assert_eq(@panelstat.missing_count(col), 6)
+  assert_eq(@panelstat.present_values(col), [0.5])
+  assert_true(@panelstat.is_missing_marker(" NA "))
+  assert_false(@panelstat.is_missing_marker("0"))
+}
+
+///|
+test "edge: parse_cell scientific, signed and invalid" {
+  assert_eq(@panelstat.parse_cell("1e3"), Some(1000.0))
+  assert_eq(@panelstat.parse_cell("-2.5"), Some(-2.5))
+  assert_eq(@panelstat.parse_cell("+3"), Some(3.0))
+  assert_eq(@panelstat.parse_cell("abc"), None)
+  assert_eq(@panelstat.parse_cell(""), None)
+}
+
+///|
+test "edge: quantile clamps and empty" {
+  assert_true(@panelstat.quantile_sorted([], 0.5) is None)
+  assert_eq(@panelstat.quantile_sorted([1.0, 2.0, 3.0], -1.0), Some(1.0))
+  assert_eq(@panelstat.quantile_sorted([1.0, 2.0, 3.0], 2.0), Some(3.0))
+  assert_eq(@panelstat.quantile_sorted([9.0], 0.99), Some(9.0))
+}
+
+///|
+test "edge: winsorize extreme quantiles and empty" {
+  assert_eq(@panelstat.winsorize([], 0.01, 0.99), [])
+  // 0/1 quantiles are min/max: nothing clipped
+  assert_eq(
+    @panelstat.winsorize([1.0, 50.0, 100.0], 0.0, 1.0),
+    [1.0, 50.0, 100.0],
+  )
+  // median/median collapses everything to the median
+  assert_eq(
+    @panelstat.winsorize([1.0, 2.0, 3.0, 4.0, 5.0], 0.5, 0.5),
+    [3.0, 3.0, 3.0, 3.0, 3.0],
+  )
+  assert_eq(@panelstat.winsorize([7.0], 0.01, 0.99), [7.0])
+}
+
+///|
+test "edge: correlation too few pairs and unequal lengths" {
+  let one : Array[Double?] = [Some(1.0), None]
+  let two : Array[Double?] = [Some(2.0), Some(3.0)]
+  assert_true(@panelstat.correlation(one, two) is None)
+  assert_true(@panelstat.correlation([], []) is None)
+  // extra tail of the longer array is ignored
+  let xs : Array[Double?] = [Some(1.0), Some(2.0), Some(3.0)]
+  let ys : Array[Double?] = [Some(1.0), Some(2.0)]
+  assert_true(approx(@panelstat.correlation(xs, ys).unwrap(), 1.0))
+}
+
+///|
+test "edge: group_summarize empty and all-missing groups" {
+  assert_eq(@panelstat.group_summarize([], []).length(), 0)
+  let keys = ["A", "A", "B"]
+  let vals : Array[Double?] = [None, None, Some(5.0)]
+  let g = @panelstat.group_summarize(keys, vals)
+  // group A has no present values and is omitted
+  assert_eq(g.length(), 1)
+  assert_eq(g[0].0, "B")
+  assert_true(approx(g[0].1.mean, 5.0))
+}
+
+///|
+test "edge: check_panel empty, single cell, all duplicates" {
+  let empty = @panelstat.check_panel([], [])
+  assert_eq(empty.entities, 0)
+  assert_eq(empty.expected_cells, 0)
+  assert_true(empty.balanced)
+  let single = @panelstat.check_panel(["A"], ["2020"])
+  assert_true(single.balanced)
+  assert_eq(single.observed_cells, 1)
+  let dup = @panelstat.check_panel(["A", "A", "A"], ["2020", "2020", "2020"])
+  assert_false(dup.balanced)
+  assert_eq(dup.observed_cells, 1)
+  assert_eq(dup.duplicate_cells, [("A", "2020")])
+  assert_eq(dup.missing_cells.length(), 0)
+}
+
+///|
+test "edge: mean empty and negative values" {
+  assert_true(@panelstat.mean([]) is None)
+  assert_true(approx(@panelstat.mean([-2.0, 2.0]).unwrap(), 0.0))
+  let s = @panelstat.summarize([-5.0, -1.0, 0.0]).unwrap()
+  assert_true(approx(s.min, -5.0))
+  assert_true(approx(s.median, -1.0))
+  assert_true(approx(s.max, 0.0))
+}
+
+///|
+test "edge: format_fixed zero decimals and rounding up" {
+  assert_eq(@panelstat.format_fixed(2.5, 0), "3")
+  assert_eq(@panelstat.format_fixed(-2.5, 0), "-3")
+  assert_eq(@panelstat.format_fixed(0.0, 2), "0.00")
+  assert_eq(@panelstat.format_fixed(9.999, 2), "10.00")
+}
+
+///|
+test "edge: xt_summarize single entity and all missing" {
+  let ids = ["A", "A", "A"]
+  let vals : Array[Double?] = [Some(1.0), Some(2.0), Some(3.0)]
+  let x = @panelstat.xt_summarize(ids, vals).unwrap()
+  assert_eq(x.entities, 1)
+  assert_true(approx(x.sd_between, 0.0))
+  assert_true(approx(x.avg_t, 3.0))
+  let none_vals : Array[Double?] = [None, None]
+  assert_true(@panelstat.xt_summarize(["A", "B"], none_vals) is None)
+}
+
+///|
+test "edge: table1 empty rows and dictionary all missing" {
+  assert_true(@panelstat.table1_markdown([], 4).contains("| Variable |"))
+  assert_true(@panelstat.table1_latex([], 4).contains("\\bottomrule"))
+  let t = @panelstat.parse_csv("firm,x\nA,\nB,NA\n")
+  let d = @panelstat.data_dictionary(t)
+  assert_eq(d[1].col_type, @panelstat.ColumnType::Empty)
+  assert_eq(d[1].present, 0)
+  assert_eq(d[1].distinct, 0)
+  assert_eq(d[1].example, "")
+  let report = @panelstat.missing_report(t)
+  assert_true(approx(report[1].missing_rate, 1.0))
+}

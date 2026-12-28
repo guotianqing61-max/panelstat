@@ -64,7 +64,7 @@ moon run cmd/main -- --help                          # 全部选项
 面板平衡检查（含缺失/重复单元格清单）→ 描述统计表 → 分期均值 →
 相关系数 → 1%/99% 缩尾 → 组内/组间分解 → 缺失报告 → 数据字典。
 
-演示输出（节选）：
+完整运行示例（`moon run cmd/main -- examples/firms.csv` 的真实输出）：
 
 ```
 == Panel balance ==
@@ -73,11 +73,43 @@ entities=3 periods=3 cells=9/9 balanced=true
 == Descriptive statistics ==
 var    N    mean      sd       min      p25    median     p75      max
 roa  8  0.1031  0.1269  0.0310  0.0448  0.0565  0.0905  0.4120  (missing 1)
-...
-corr(roa, lev) = Some(-0.6158763473806923)
+lev  9  0.4100  0.1208  0.2600  0.2800  0.4100  0.5200  0.5700  (missing 0)
+size  9  21.5111  1.0659  20.1000  20.6000  21.5000  22.4000  23.0000  (missing 0)
+
+== Mean roa by year ==
+2019: N=3 mean=0.0573
+2020: N=2 mean=0.0710
+2021: N=3 mean=0.1703
+
+corr(roa, lev) = -0.6158763473806923
 roa max before winsorize: 0.412
-roa max after  winsorize: 0.38981
+roa max after  winsorize: 0.3898099999999999
+
+== Within/between (xtsum) ==
+roa: N=8 entities=3 avgT=2.6667 sd overall=0.1269 between=0.0898 within=0.1170
+lev: N=9 entities=3 avgT=3.0000 sd overall=0.1208 between=0.1384 within=0.0180
+size: N=9 entities=3 avgT=3.0000 sd overall=1.0659 between=1.2002 within=0.2728
+
+== Missing values ==
+firm: missing 0/9 (0.0%)
+year: missing 0/9 (0.0%)
+roa: missing 1/9 (11.1%)
+lev: missing 0/9 (0.0%)
+size: missing 0/9 (0.0%)
+industry: missing 0/9 (0.0%)
+
+== Data dictionary ==
+firm: text present=9 missing=0 distinct=3 e.g. A
+year: integer present=9 missing=0 distinct=3 e.g. 2019
+roa: numeric present=8 missing=1 distinct=8 e.g. 0.052
+lev: numeric present=9 missing=0 distinct=9 e.g. 0.41
+size: numeric present=9 missing=0 distinct=9 e.g. 21.3
+industry: text present=9 missing=0 distinct=2 e.g. manufacturing
 ```
+
+非平衡脏面板示例 `examples/unbalanced.csv`（重复观测、个体缺年、`NA`）
+会被平衡检查逐项定位：`balanced=false`，并列出缺失与重复的
+(企业, 年份) 单元格清单。
 
 示例数据见 [`examples/`](examples/README.md)：`firms.csv` 是平衡面板
 （3 家企业 × 3 年，含 1 个缺失值和 1 个极端值）；
@@ -140,10 +172,29 @@ println(
 | `table1_rows / table1_markdown / table1_latex` | 表 + 变量名 | Table 1 构建与导出 |
 | `parse_cli_args / cli_usage` | 参数数组 | CLI 选项解析（纯函数） |
 | `format_fixed` | 数 + 小数位 | 定点格式化（四舍五入） |
+| `mean / parse_cell / present_values / missing_count` | 基础工具 | 均值、单元格解析、去缺失、缺失计数 |
+| `is_missing_marker / column_type_name` | 基础工具 | 缺失标记判定、类型名 |
+| `missing_report_markdown / data_dictionary_markdown` | 报告数组 | Markdown 渲染 |
+| `latex_escape` | 字符串 | LaTeX 特殊字符转义 |
+
+### 与 Stata 命令对照
+
+| panelstat | Stata | 说明 |
+|---|---|---|
+| `check_panel` | `xtset` + `xtdescribe` / `duplicates report` | 平衡性、缺失/重复单元格定位 |
+| `summarize` | `summarize, detail` | N/均值/样本 SD/四分位数/极值 |
+| `table1_markdown / table1_latex` | `tabstat` + `esttab`/`outreg2` | Table 1 导出 Markdown/LaTeX |
+| `group_summarize` | `tabstat, by(year)` / `bysort year: summarize` | 分组（分年）描述统计 |
+| `correlation` | `pwcorr` | 成对删除 Pearson 相关 |
+| `winsorize(xs, 0.01, 0.99)` | `winsor2 x, cuts(1 99) replace` | 1%/99% 缩尾（截断替换） |
+| `xt_summarize` | `xtsum` | 组间/组内 SD 分解 |
+| `missing_report` | `misstable summarize` | 每列缺失数与比例 |
+| `data_dictionary` | `describe` + `codebook` | 类型推断、不同值个数、示例值 |
+| `quantile_sorted` | `_pctile` / `summarize, detail` | type-7 线性插值分位数 |
 
 ## 测试
 
-`panelstat_test.mbt` 共 28 个黑盒测试，覆盖：
+`panelstat_test.mbt` 共 42 个黑盒测试，覆盖：
 
 - CSV：基本解析、引号/转义（含引号前空格）、CRLF、缺失标记、不齐行补齐、
   未知列名、百分号/千分位文本不误解析为数字；
@@ -152,11 +203,15 @@ println(
 - 面板：平衡判定、缺失与重复单元格定位、非平衡脏面板综合用例；
 - 报表：Markdown/LaTeX Table 1 结构与下划线转义、缺失报告、数据字典类型推断；
 - CLI：默认参数、位置参数、`--flag=value` 写法、错误选项报错；
-- 格式化：四舍五入、负零处理。
+- 格式化：四舍五入、负零处理；
+- 边界：空 CSV/仅表头/单列单观测、全缺失标记、科学计数法与非法文本、
+  分位数钳制、缩尾极端分位（0/1 与中位数塌缩）、相关系数样本不足与
+  不等长、分组全缺失省略、空面板与全重复面板、单实体 xtsum、
+  空 Table 1 渲染、全缺失列数据字典。
 
 ```bash
 moon test
-# Total tests: 28, passed: 28, failed: 0.
+# Total tests: 42, passed: 42, failed: 0.
 ```
 
 ## 技术选择说明
