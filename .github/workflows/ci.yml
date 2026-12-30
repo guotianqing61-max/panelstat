@@ -29,6 +29,9 @@ jobs:
       - name: Update dependencies
         run: moon update
 
+      - name: Format check
+        run: moon fmt --check
+
       - name: Check
         run: moon check
 
@@ -40,3 +43,9 @@ jobs:
 
       - name: Run example
         run: moon run cmd/main -- examples/firms.csv
+
+      - name: Run unbalanced example and export formats
+        run: |
+          moon run cmd/main -- examples/unbalanced.csv
+          moon run cmd/main -- examples/firms.csv --format md
+          moon run cmd/main -- examples/firms.csv --format latex
