@@ -49,3 +49,8 @@ jobs:
           moon run cmd/main -- examples/unbalanced.csv
           moon run cmd/main -- examples/firms.csv --format md
           moon run cmd/main -- examples/firms.csv --format latex
+
+      - name: Run realistic panel example and CLI help
+        run: |
+          moon run cmd/main -- examples/realistic_panel.csv --vars roa,lev,size,growth,fin
+          moon run cmd/main -- --help
