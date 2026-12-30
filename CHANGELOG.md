@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- 验收补强（2026-12-30）：README 增加可执行 `mbt check` 文档测试
+  （`moon test` 共 46 个）；新增 `scripts/verify_stats.py`，用 NumPy
+  独立重算 `examples/firms.csv` 的均值/样本 SD/type-7 分位数/成对
+  相关/1%·99% 缩尾并与 panelstat 输出逐项比对；`moon info` 已运行，
+  `pkg.generated.mbti` 与当前公共 API 一致、无差异。
+
 - 验收证据补强（2026-12-30）：新增 `examples/realistic_panel.csv`
   真实感企业面板演示（10 企业 × 5 年，含缺年/重复/缺失/极端值）与
   `ACCEPTANCE.md` 验收索引（9 条标准逐条映射证据）；CLI 错误提示

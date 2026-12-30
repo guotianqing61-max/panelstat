@@ -179,6 +179,29 @@ println(
 )
 ```
 
+
+下面这段是可执行文档测试，`moon test` 会真正编译并运行它
+（与上方展示用片段不同，改坏 API 会让测试变红）：
+
+```mbt check
+///|
+test "README smoke: parse, check panel, summarize" {
+  let table = @panelstat.parse_csv(
+    "firm,year,roa\nA,2020,0.05\nA,2021,0.07\nB,2020,0.03\nB,2021,\n",
+  )
+  let report = @panelstat.check_panel(
+    table.column_strings("firm"),
+    table.column_strings("year"),
+  )
+  assert_true(report.balanced)
+  let s = @panelstat.summarize(
+    @panelstat.present_values(table.column_doubles("roa")),
+  ).unwrap()
+  assert_eq(s.n, 3)
+  assert_true(s.mean > 0.049 && s.mean < 0.051)
+}
+```
+
 ### API 一览
 
 | 函数 | 签名要点 | 说明 |
@@ -219,7 +242,8 @@ println(
 
 ## 测试
 
-`panelstat_test.mbt` 共 45 个黑盒测试，覆盖：
+`panelstat_test.mbt` 共 45 个黑盒测试，另有上文 1 个 `mbt check`
+文档测试（共 46 个），覆盖：
 
 - CSV：基本解析、引号/转义（含引号前空格）、CRLF、缺失标记、不齐行补齐、
   未知列名、百分号/千分位文本不误解析为数字；
@@ -238,8 +262,12 @@ println(
 
 ```bash
 moon test
-# Total tests: 45, passed: 45, failed: 0.
+# Total tests: 46, passed: 46, failed: 0.
 ```
+
+统计口径另有独立交叉核对：`python3 scripts/verify_stats.py` 用 NumPy
+（样本 SD `ddof=1`、type-7 分位数、成对删除相关、1%/99% 缩尾）
+重算 `examples/firms.csv` 并与 panelstat 输出逐项比对。
 
 ## 技术选择说明
 

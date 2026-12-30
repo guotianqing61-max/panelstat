@@ -14,7 +14,7 @@ panelstat：面向经济学面板数据的描述统计工具包（MoonBit 实现
 | 4 | README 说明目标/安装/使用/示例且可复现 | README 含项目背景、安装（工具链 + `moon add`）、运行命令、完整真实输出、API 一览、与 Stata 命令对照、统计口径 | `README.md`；`moon run cmd/main -- examples/firms.csv` 输出与 README 一致 |
 | 5 | CI 覆盖检查、构建、测试 | `.github/workflows/ci.yml`：fmt 检查 → `moon check` → `moon build` → `moon test` → 三个示例冒烟运行 | README 顶部 CI 徽章；Actions 页 |
 | 6 | 至少一个可运行示例 | 三个示例数据：`examples/firms.csv`（平衡面板）、`examples/unbalanced.csv`（脏面板）、`examples/realistic_panel.csv`（10 企业 × 5 年真实感面板，含缺年/重复/缺失/极端值）；无参数时跑内置演示数据 | `moon run cmd/main -- examples/realistic_panel.csv --vars roa,lev,size,growth,fin`；`examples/README.md` |
-| 7 | 完整测试覆盖核心路径 | `panelstat_test.mbt` 45 个黑盒测试：CSV 解析、统计口径、面板检查、报表、CLI 参数与错误、端到端集成、边界（空/全缺失/极端分位等） | `moon test` → `Total tests: 45, passed: 45, failed: 0.` |
+| 7 | 完整测试覆盖核心路径 | `panelstat_test.mbt` 45 个黑盒测试 + README 1 个 `mbt check` 文档测试：CSV 解析、统计口径、面板检查、报表、CLI 参数与错误、端到端集成、边界（空/全缺失/极端分位等） | `moon test` → `Total tests: 46, passed: 46, failed: 0.` |
 | 8 | 发布到 mooncakes.io | 包 `guotianqing61-max/panelstat` 0.1.0 已发布，README 含注册表链接与 `moon add guotianqing61-max/panelstat` | <https://mooncakes.io/docs/guotianqing61-max/panelstat> |
 | 9 | OSI 认可的开源许可证 | MIT，`LICENSE` 文件 + `moon.mod` 中 `license = "MIT"`；零第三方依赖，无移植代码 | `LICENSE`、`moon.mod` |
 
@@ -39,4 +39,5 @@ moon run cmd/main -- examples/realistic_panel.csv --vars roa,lev,size,growth,fin
 
 样本标准差（n−1）、type-7 线性插值分位数、成对删除 Pearson 相关、
 缩尾为截断替换且不修改原数据——与 Stata/R 默认口径对齐，
-对照表见 README「与 Stata 命令对照」。
+对照表见 README「与 Stata 命令对照」；`scripts/verify_stats.py`
+用 NumPy 独立重算 `examples/firms.csv` 与 panelstat 输出逐项比对。
