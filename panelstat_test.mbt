@@ -150,8 +150,8 @@ test "cli: defaults and positional path" {
 ///|
 test "cli: flags, = spelling and vars list" {
   let o = @panelstat.parse_cli_args([
-    "d.csv", "--id", "stkcd", "--time=year", "--vars", "roa, lev ,size",
-    "--format", "md",
+    "d.csv", "--id", "stkcd", "--time=year", "--vars", "roa, lev ,size", "--format",
+    "md",
   ])
   assert_eq(o.id_col, "stkcd")
   assert_eq(o.time_col, "year")
@@ -170,7 +170,9 @@ test "cli: errors" {
 
 ///|
 test "table1_markdown: header, row and missing count" {
-  let t = @panelstat.parse_csv("firm,year,roa\nA,2019,0.05\nA,2020,\nB,2019,0.03\n")
+  let t = @panelstat.parse_csv(
+    "firm,year,roa\nA,2019,0.05\nA,2020,\nB,2019,0.03\n",
+  )
   let rows = @panelstat.table1_rows(t, ["roa", "nope"])
   assert_eq(rows.length(), 1)
   assert_eq(rows[0].missing, 1)
@@ -369,8 +371,7 @@ test "edge: csv only blank lines and no trailing newline" {
 test "edge: csv single column and single observation" {
   let t = @panelstat.parse_csv("x\n42\n")
   assert_eq(t.headers, ["x"])
-  let s = @panelstat.summarize(@panelstat.present_values(t.column_doubles("x")))
-    .unwrap()
+  let s = @panelstat.summarize(@panelstat.present_values(t.column_doubles("x"))).unwrap()
   assert_eq(s.n, 1)
   assert_true(approx(s.mean, 42.0))
   assert_true(approx(s.sd, 0.0))
@@ -408,15 +409,13 @@ test "edge: quantile clamps and empty" {
 test "edge: winsorize extreme quantiles and empty" {
   assert_eq(@panelstat.winsorize([], 0.01, 0.99), [])
   // 0/1 quantiles are min/max: nothing clipped
-  assert_eq(
-    @panelstat.winsorize([1.0, 50.0, 100.0], 0.0, 1.0),
-    [1.0, 50.0, 100.0],
-  )
+  assert_eq(@panelstat.winsorize([1.0, 50.0, 100.0], 0.0, 1.0), [
+    1.0, 50.0, 100.0,
+  ])
   // median/median collapses everything to the median
-  assert_eq(
-    @panelstat.winsorize([1.0, 2.0, 3.0, 4.0, 5.0], 0.5, 0.5),
-    [3.0, 3.0, 3.0, 3.0, 3.0],
-  )
+  assert_eq(@panelstat.winsorize([1.0, 2.0, 3.0, 4.0, 5.0], 0.5, 0.5), [
+    3.0, 3.0, 3.0, 3.0, 3.0,
+  ])
   assert_eq(@panelstat.winsorize([7.0], 0.01, 0.99), [7.0])
 }
 
@@ -502,4 +501,55 @@ test "edge: table1 empty rows and dictionary all missing" {
   assert_eq(d[1].example, "")
   let report = @panelstat.missing_report(t)
   assert_true(approx(report[1].missing_rate, 1.0))
+}
+
+///|
+test "integration: full pipeline csv -> panel -> table1 md/latex" {
+  let csv = "firm,year,roa,lev\nA,2019,0.05,0.40\nA,2020,0.06,0.42\nB,2019,0.03,0.50\nB,2020,,0.48\n"
+  let t = @panelstat.parse_csv(csv)
+  let report = @panelstat.check_panel(
+    t.column_strings("firm"),
+    t.column_strings("year"),
+  )
+  assert_true(report.balanced)
+  assert_eq(report.entities, 2)
+  let rows = @panelstat.table1_rows(t, ["roa", "lev"])
+  assert_eq(rows.length(), 2)
+  assert_eq(rows[0].summary.n, 3)
+  assert_eq(rows[0].missing, 1)
+  assert_true(@panelstat.table1_markdown(rows, 4).contains("roa"))
+  assert_true(@panelstat.table1_latex(rows, 4).contains("\\toprule"))
+  let miss = @panelstat.missing_report(t)
+  assert_true(approx(miss[2].missing_rate, 0.25))
+}
+
+///|
+test "integration: unbalanced dirty panel end to end" {
+  let csv = "firm,year,x\nA,2019,1\nA,2019,2\nA,2020,3\nB,2020,NA\n"
+  let t = @panelstat.parse_csv(csv)
+  let report = @panelstat.check_panel(
+    t.column_strings("firm"),
+    t.column_strings("year"),
+  )
+  assert_false(report.balanced)
+  assert_eq(report.duplicate_cells, [("A", "2019")])
+  assert_eq(report.missing_cells, [("B", "2019")])
+  let s = @panelstat.summarize(@panelstat.present_values(t.column_doubles("x"))).unwrap()
+  assert_eq(s.n, 3)
+  assert_true(approx(s.mean, 2.0))
+}
+
+///|
+test "integration: cli args drive format and vars selection" {
+  let opts = @panelstat.parse_cli_args([
+    "data.csv", "--id=stkcd", "--time", "year", "--vars", "roa,lev", "--format",
+    "latex",
+  ])
+  assert_true(opts.error is None)
+  assert_eq(opts.path, Some("data.csv"))
+  assert_eq(opts.id_col, "stkcd")
+  assert_eq(opts.vars, ["roa", "lev"])
+  assert_eq(opts.format, "latex")
+  let bad = @panelstat.parse_cli_args(["--format", "pdf"])
+  assert_true(bad.error is Some(_))
 }

@@ -21,10 +21,9 @@ pub struct MissingInfo {
 pub fn missing_report(table : CsvTable) -> Array[MissingInfo] {
   table.headers.map(name => {
     let cells = table.column_strings(name)
-    let missing = cells.fold(
-      init=0,
-      (acc, c) => acc + (if is_missing_marker(c) { 1 } else { 0 }),
-    )
+    let missing = cells.fold(init=0, (acc, c) => {
+      acc + (if is_missing_marker(c) { 1 } else { 0 })
+    })
     let total = cells.length()
     {
       name,

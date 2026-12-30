@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- 验收自查（2026-12-30）：全仓 `moon fmt` 格式化、CI 增加格式检查与
+  非平衡示例/Markdown/LaTeX 冒烟；新增 3 个端到端集成测试（共 45 个）；
+  README 增加 CI 徽章、mooncakes 链接与 `moon add` 安装说明，
+  `README.mbt.md` 与 `README.md` 同步（此前停留在 28 个测试的旧版）。
+
 - CLI：`cmd/main` 支持传 CSV 路径与 `--id/--time/--vars/--format` 选项，
   参数解析抽为可测纯函数 `parse_cli_args`（`cli.mbt`）；无参数时跑内置演示数据。
 - Table 1 导出：`table1_rows` + `table1_markdown`（`report.mbt`），

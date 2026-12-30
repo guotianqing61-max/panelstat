@@ -40,10 +40,7 @@ pub fn infer_column_type(cells : Array[String]) -> ColumnType {
     seen = true
     match parse_cell(cell) {
       None => return Text
-      Some(v) =>
-        if v != v.to_int64().to_double() {
-          all_integer = false
-        }
+      Some(v) => if v != v.to_int64().to_double() { all_integer = false }
     }
   }
   if !seen {

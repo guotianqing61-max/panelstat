@@ -71,43 +71,48 @@ pub fn parse_cli_args(args : Array[String]) -> CliOptions {
       }
     }
     match flag {
-      "--help" | "-h" => opts = { ..opts, help: true }
+      "--help" | "-h" => opts = { ..opts, help: true, }
       "--id" =>
         match take_value() {
-          Some(v) => opts = { ..opts, id_col: v }
-          None => opts = { ..opts, error: Some("--id needs a column name") }
+          Some(v) => opts = { ..opts, id_col: v, }
+          None => opts = { ..opts, error: Some("--id needs a column name"), }
         }
       "--time" =>
         match take_value() {
-          Some(v) => opts = { ..opts, time_col: v }
-          None => opts = { ..opts, error: Some("--time needs a column name") }
+          Some(v) => opts = { ..opts, time_col: v, }
+          None => opts = { ..opts, error: Some("--time needs a column name"), }
         }
       "--vars" =>
         match take_value() {
           Some(v) =>
             opts = {
               ..opts,
-              vars: v.split(",").map(s => s.trim().to_owned()).filter(s => s != "").to_array(),
+              vars: v
+              .split(",")
+              .map(s => s.trim().to_owned())
+              .filter(s => s != "")
+              .to_array(),
             }
-          None => opts = { ..opts, error: Some("--vars needs a comma list") }
+          None => opts = { ..opts, error: Some("--vars needs a comma list"), }
         }
       "--format" =>
         match take_value() {
           Some(v) =>
             if v == "text" || v == "md" || v == "latex" {
-              opts = { ..opts, format: v }
+              opts = { ..opts, format: v, }
             } else {
-              opts = { ..opts, error: Some("unknown --format: " + v) }
+              opts = { ..opts, error: Some("unknown --format: " + v), }
             }
-          None => opts = { ..opts, error: Some("--format needs text|md|latex") }
+          None =>
+            opts = { ..opts, error: Some("--format needs text|md|latex"), }
         }
       _ =>
         if flag.has_prefix("-") {
-          opts = { ..opts, error: Some("unknown option: " + flag) }
+          opts = { ..opts, error: Some("unknown option: " + flag), }
         } else if opts.path is None {
-          opts = { ..opts, path: Some(arg) }
+          opts = { ..opts, path: Some(arg), }
         } else {
-          opts = { ..opts, error: Some("unexpected extra argument: " + arg) }
+          opts = { ..opts, error: Some("unexpected extra argument: " + arg), }
         }
     }
     if opts.error is Some(_) {

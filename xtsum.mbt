@@ -36,10 +36,7 @@ pub struct XtSummary {
 ///|
 /// Decompose `values` by entity `ids` (parallel arrays; missing values
 /// skipped). Returns `None` when there are no observations.
-pub fn xt_summarize(
-  ids : Array[String],
-  values : Array[Double?],
-) -> XtSummary? {
+pub fn xt_summarize(ids : Array[String], values : Array[Double?]) -> XtSummary? {
   let groups : Map[String, Array[Double]] = Map([])
   let order : Array[String] = []
   let all : Array[Double] = []

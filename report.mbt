@@ -18,7 +18,7 @@ pub fn table1_rows(table : CsvTable, vars : Array[String]) -> Array[Table1Row] {
   for name in vars {
     let col = table.column_doubles(name)
     match summarize(present_values(col)) {
-      Some(s) => rows.push({ name, summary: s, missing: missing_count(col) })
+      Some(s) => rows.push({ name, summary: s, missing: missing_count(col), })
       None => ()
     }
   }
@@ -33,9 +33,7 @@ pub fn table1_markdown(rows : Array[Table1Row], decimals : Int32) -> String {
   out.write_string(
     "| Variable | N | Mean | SD | Min | P25 | Median | P75 | Max | Missing |\n",
   )
-  out.write_string(
-    "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n",
-  )
+  out.write_string("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n")
   for row in rows {
     let s = row.summary
     let f = x => format_fixed(x, decimals)

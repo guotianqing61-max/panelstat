@@ -3,6 +3,11 @@
 用 MoonBit 编写的面板数据（panel data）描述统计库 + 命令行演示程序。
 它把实证经济学研究里每个项目都要重复做的第一步——**数据体检与描述性统计表（Table 1）**——做成一个零依赖、可测试、口径与 Stata/R 一致的小工具。
 
+[![CI](https://github.com/guotianqing61-max/panelstat/actions/workflows/ci.yml/badge.svg)](https://github.com/guotianqing61-max/panelstat/actions/workflows/ci.yml)
+
+- **包注册表**：[guotianqing61-max/panelstat on mooncakes.io](https://mooncakes.io/docs/guotianqing61-max/panelstat)
+- **作为库安装**：`moon add guotianqing61-max/panelstat`
+
 ## 项目背景
 
 做企业微观面板实证（作者本人的研究方向是国际贸易与投资）时，拿到一份 firm-year 数据后，
@@ -45,6 +50,12 @@ panelstat 用 MoonBit 复刻了这套工作流的核心，口径与主流软件�
 ```bash
 curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
 export PATH="$HOME/.moon/bin:$PATH"
+```
+
+作为库加入已有 MoonBit 模块：
+
+```bash
+moon add guotianqing61-max/panelstat
 ```
 
 克隆后在项目根目录：
@@ -194,7 +205,7 @@ println(
 
 ## 测试
 
-`panelstat_test.mbt` 共 42 个黑盒测试，覆盖：
+`panelstat_test.mbt` 共 45 个黑盒测试，覆盖：
 
 - CSV：基本解析、引号/转义（含引号前空格）、CRLF、缺失标记、不齐行补齐、
   未知列名、百分号/千分位文本不误解析为数字；
@@ -203,6 +214,8 @@ println(
 - 面板：平衡判定、缺失与重复单元格定位、非平衡脏面板综合用例；
 - 报表：Markdown/LaTeX Table 1 结构与下划线转义、缺失报告、数据字典类型推断；
 - CLI：默认参数、位置参数、`--flag=value` 写法、错误选项报错；
+- 集成：CSV→面板检查→Table 1（Markdown/LaTeX）全流程、脏面板端到端、
+  CLI 参数驱动格式与变量选择；
 - 格式化：四舍五入、负零处理；
 - 边界：空 CSV/仅表头/单列单观测、全缺失标记、科学计数法与非法文本、
   分位数钳制、缩尾极端分位（0/1 与中位数塌缩）、相关系数样本不足与
@@ -211,7 +224,7 @@ println(
 
 ```bash
 moon test
-# Total tests: 42, passed: 42, failed: 0.
+# Total tests: 45, passed: 45, failed: 0.
 ```
 
 ## 技术选择说明
