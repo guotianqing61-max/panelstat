@@ -23,7 +23,7 @@ async fn main {
   }
   let csv = match opts.path {
     Some(path) =>
-      try @fs.read_text(path) catch {
+      @fs.read_text(path) catch {
         e => {
           println("error: cannot read \{path}: \{e}")
           @env.exit(1)
@@ -42,11 +42,11 @@ async fn main {
   let vars = if opts.vars.length() > 0 {
     opts.vars
   } else {
-    table.headers.filter(h =>
+    table.headers.filter(h => {
       h != opts.id_col &&
       h != opts.time_col &&
       @panelstat.present_values(table.column_doubles(h)).length() > 0
-    )
+    })
   }
 
   // 1. Panel balance check (only when both key columns exist).
@@ -138,10 +138,11 @@ async fn main {
   if table.column_index(opts.id_col) is Some(_) && vars.length() > 0 {
     println("\n== Within/between (xtsum) ==")
     for name in vars {
-      match @panelstat.xt_summarize(
-        table.column_strings(opts.id_col),
-        table.column_doubles(name),
-      ) {
+      match
+        @panelstat.xt_summarize(
+          table.column_strings(opts.id_col),
+          table.column_doubles(name),
+        ) {
         Some(x) => {
           let f = v => @panelstat.format_fixed(v, 4)
           println(
@@ -158,13 +159,13 @@ async fn main {
   // 7. Missing-value report for all columns.
   println("\n== Missing values ==")
   if opts.format == "md" {
-    println(@panelstat.missing_report_markdown(@panelstat.missing_report(table)))
+    println(
+      @panelstat.missing_report_markdown(@panelstat.missing_report(table)),
+    )
   } else {
     for info in @panelstat.missing_report(table) {
       let pct = @panelstat.format_fixed(info.missing_rate * 100.0, 1)
-      println(
-        "\{info.name}: missing \{info.missing}/\{info.total} (\{pct}%)",
-      )
+      println("\{info.name}: missing \{info.missing}/\{info.total} (\{pct}%)")
     }
   }
 
