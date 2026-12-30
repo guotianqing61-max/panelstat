@@ -25,3 +25,26 @@
   #   ...
   #   duplicate cell: A, 2021
   ```
+
+- `realistic_panel.csv`：真实感企业面板演示，10 家企业（F01–F10）×
+  2019–2023 年，变量 `size`（规模）、`lev`（杠杆）、`roa`、
+  `growth`（成长性）、`fin`（金融化）与 `industry`，共 50 行。
+  故意埋了实证数据里最常见的五类问题，演示一条命令完成数据体检：
+
+  1. F10 2020 年才上市，缺 2019 年（missing cell，cells=49/50）；
+  2. F02 2022 年重复观测一行（duplicate cell）；
+  3. 三种缺失写法各一处：F03 2020 年 `roa` 空缺、F07 2022 年
+     `growth` 写成 `NA`、F09 2021 年 `fin` 写成 `.`；
+  4. F05 2021 年 `roa=0.685` 极端值（资产处置收益），缩尾后
+     最大值从 0.685 压到约 0.386；
+  5. F08 2020 年困境企业：`lev=0.930`、`growth=-0.720`。
+
+  ```bash
+  moon run cmd/main -- examples/realistic_panel.csv \
+    --vars roa,lev,size,growth,fin
+  # == Panel balance ==
+  # entities=10 periods=5 cells=49/50 balanced=false
+  #   missing cell: F10, 2019
+  #   duplicate cell: F02, 2022
+  # ...描述统计 / 分年均值 / 相关 / 缩尾 / xtsum / 缺失报告 / 数据字典
+  ```
