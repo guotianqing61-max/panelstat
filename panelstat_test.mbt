@@ -166,6 +166,29 @@ test "cli: errors" {
   assert_true(@panelstat.parse_cli_args(["--format", "pdf"]).error is Some(_))
   assert_true(@panelstat.parse_cli_args(["a.csv", "b.csv"]).error is Some(_))
   assert_true(@panelstat.parse_cli_args(["--help"]).help)
+  assert_true(@panelstat.parse_cli_args(["-h"]).help)
+  // A flag must not swallow the next flag as its value.
+  assert_true(
+    @panelstat.parse_cli_args(["--id", "--time", "year"]).error is Some(_),
+  )
+  // Empty inline values and empty variable lists are errors.
+  assert_true(@panelstat.parse_cli_args(["--id="]).error is Some(_))
+  assert_true(@panelstat.parse_cli_args(["--vars", ",,"]).error is Some(_))
+  assert_true(@panelstat.parse_cli_args(["--help=x"]).error is Some(_))
+  // id and time must differ.
+  assert_true(@panelstat.parse_cli_args(["--id", "year"]).error is Some(_))
+  // Duplicate variables are de-duplicated, order preserved.
+  assert_eq(@panelstat.parse_cli_args(["--vars", "roa,lev,roa"]).vars, [
+    "roa", "lev",
+  ])
+  // `--` ends option parsing, so a dash-prefixed path stays a path.
+  let o = @panelstat.parse_cli_args(["--", "--help"])
+  assert_eq(o.path, Some("--help"))
+  assert_true(!o.help)
+  // Usage documents every option and the exit codes.
+  let usage = @panelstat.cli_usage()
+  assert_true(usage.contains("--help"))
+  assert_true(usage.contains("exit codes"))
 }
 
 ///|

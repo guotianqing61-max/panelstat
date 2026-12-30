@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- 验收证据补强（2026-12-30）：新增 `examples/realistic_panel.csv`
+  真实感企业面板演示（10 企业 × 5 年，含缺年/重复/缺失/极端值）与
+  `ACCEPTANCE.md` 验收索引（9 条标准逐条映射证据）；CLI 错误提示
+  加强——未知选项/缺值/空值/非法 format/id 与 time 同名报错退出码 2，
+  未知列名报错并列出可用列名退出码 1，`--help` 补全用法与退出码，
+  `--` 结束选项解析、重复变量去重；CI 增加 realistic 示例与
+  `--help` 冒烟。
+
 - 验收自查（2026-12-30）：全仓 `moon fmt` 格式化、CI 增加格式检查与
   非平衡示例/Markdown/LaTeX 冒烟；新增 3 个端到端集成测试（共 45 个）；
   README 增加 CI 徽章、mooncakes 链接与 `moon add` 安装说明，

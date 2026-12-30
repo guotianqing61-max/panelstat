@@ -125,7 +125,21 @@ industry: text present=9 missing=0 distinct=2 e.g. manufacturing
 示例数据见 [`examples/`](examples/README.md)：`firms.csv` 是平衡面板
 （3 家企业 × 3 年，含 1 个缺失值和 1 个极端值）；
 `unbalanced.csv` 是故意埋了重复观测、个体缺年、`NA` 缺失标记的
-非平衡「脏」面板，演示平衡检查如何逐项定位问题。
+非平衡「脏」面板，演示平衡检查如何逐项定位问题；
+`realistic_panel.csv` 是真实感企业面板（10 家企业 × 2019–2023 年，
+`size/lev/roa/growth/fin`），含上市缺年、重复观测、三种缺失写法与
+极端值，一条命令跑完整数据体检：
+
+```bash
+moon run cmd/main -- examples/realistic_panel.csv --vars roa,lev,size,growth,fin
+# entities=10 periods=5 cells=49/50 balanced=false
+#   missing cell: F10, 2019
+#   duplicate cell: F02, 2022
+```
+
+CLI 对未知选项、缺值、未知列名等一律明确报错并列出可用列名
+（退出码 2/1），不静默跳过；`--help` 显示完整用法。
+验收标准逐条对应的证据索引见 [ACCEPTANCE.md](ACCEPTANCE.md)。
 
 ## 使用示例（库 API）
 
