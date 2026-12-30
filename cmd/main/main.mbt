@@ -37,6 +37,40 @@ async fn main {
     println("error: empty CSV (no header row)")
     @env.exit(1)
   }
+  if table.rows.length() == 0 {
+    println("error: CSV has a header row but no data rows")
+    @env.exit(1)
+  }
+  // Unknown key/variable columns are an error with the available column
+  // names listed, never a silently skipped section.
+  let available = () => {
+    let mut s = ""
+    for i, h in table.headers {
+      if i > 0 {
+        s += ", "
+      }
+      s += h
+    }
+    s
+  }
+  for (flag, col) in [("--id", opts.id_col), ("--time", opts.time_col)] {
+    if table.column_index(col) is None {
+      println(
+        "error: \{flag} column '\{col}' not found; available columns: " +
+        available(),
+      )
+      @env.exit(1)
+    }
+  }
+  for name in opts.vars {
+    if table.column_index(name) is None {
+      println(
+        "error: --vars column '\{name}' not found; available columns: " +
+        available(),
+      )
+      @env.exit(1)
+    }
+  }
 
   // Variables: explicit --vars, else numeric columns except id/time.
   let vars = if opts.vars.length() > 0 {
@@ -49,7 +83,16 @@ async fn main {
     })
   }
 
-  // 1. Panel balance check (only when both key columns exist).
+  if vars.length() == 0 {
+    println(
+      "error: no numeric variables to summarise; pass --vars or check " +
+      "the CSV columns: " +
+      available(),
+    )
+    @env.exit(1)
+  }
+
+  // 1. Panel balance check (key columns validated above).
   let has_keys = table.column_index(opts.id_col) is Some(_) &&
     table.column_index(opts.time_col) is Some(_)
   if has_keys {
